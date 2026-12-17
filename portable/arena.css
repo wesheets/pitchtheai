@@ -1,3 +1,25 @@
+.agent-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #ffa67d;
+  font-size: 12px;
+  font-weight: 600;
+}
+.ratings div {
+  margin-top: 14px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.desk small {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 900px) {
+  .agent-label {
+    font-size: 10px;
+    padding: 0 3px;
+  }
+}
 .mobile-built {
   display: none;
 }

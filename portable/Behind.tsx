@@ -81,11 +81,13 @@ export function Behind() {
       <details>
         <summary>This round · {calls.length} tool calls</summary>
         <p>
-          {room.mode === 'agent'
-            ? 'WebMCP agent'
-            : room.mode === 'practice'
-              ? 'Local practice script. No AI connected.'
-              : 'Start practice to see the same actions without an agent.'}
+          {room.mode === 'panel'
+            ? 'BringMy routes four questions and four scores to the selected AIs. Each sees the same transcript for scoring.'
+            : room.mode === 'agent'
+              ? 'WebMCP agent'
+              : room.mode === 'practice'
+                ? 'Local practice script. No AI connected.'
+                : 'Start practice to see the same actions without an agent.'}
         </p>
         {room.events.map((event, i) => (
           <div key={i} className="row event">

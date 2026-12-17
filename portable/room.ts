@@ -79,7 +79,11 @@ export const usd = (amount: number) =>
   });
 export const room = {
   state: fresh(),
-  mode: 'setup' as 'setup' | 'practice' | 'agent',
+  mode: 'setup' as 'setup' | 'practice' | 'agent' | 'panel',
+  hasPanel: false,
+  labels: [] as string[],
+  progress: '',
+  countered: false,
   submitted: false,
   active: 0,
   error: '',
@@ -115,10 +119,15 @@ function add(
   });
 }
 export function reset() {
+  if (room.mode === 'panel')
+    panel?.postMessage({ type: 'closed', code: room.state.roomCode });
   disconnect();
   Object.assign(room, {
     state: fresh(),
     mode: 'setup',
+    labels: [],
+    progress: '',
+    countered: false,
     submitted: false,
     active: 0,
     error: '',
@@ -349,8 +358,71 @@ export function promptText() {
     '\nRead get_pitch_context. Use post_judge_turn and wait_for_founder_response for one question per judge. Rate my actual answers. No uploads or photo requests. Only in investment mode, use post_bid_round and wait_for_founder_offer_decision for earned offers. Never answer for me. Close with post_panel_verdict and the exact accepted amount, or 0 if no deal.'
   );
 }
-export async function start(brief: Brief, practice: boolean) {
+let panel: MessagePort | undefined;
+let proposal: Brief | undefined;
+export function listenForPanel() {
+  window.addEventListener('message', (e) => {
+    if (
+      window === window.top ||
+      e.source !== window.top ||
+      e.data !== 'pitch:bringmy:1' ||
+      !e.ports[0] ||
+      panel
+    )
+      return;
+    const port = (panel = e.ports[0]);
+    port.onmessage = async ({ data }) => {
+      if (data.code !== room.state.roomCode) return;
+      if (data.type === 'begin' && proposal && room.mode === 'setup') {
+        room.mode = 'panel';
+        room.labels = data.labels;
+        room.submitted = true;
+        Object.assign(room.state.pitch, proposal);
+        room.state.openingDraft = proposal.openingPitch;
+        proposal = undefined;
+        update();
+        return;
+      }
+      if (room.mode !== 'panel') return;
+      if (data.type === 'reset') {
+        reset();
+        return;
+      }
+      if (data.type === 'progress') {
+        room.active = data.index;
+        room.progress =
+          room.labels[data.index] +
+          (data.phase === 'question'
+            ? ' is preparing a question…'
+            : data.phase === 'score'
+              ? ' is scoring your pitch…'
+              : ' is considering your counter…');
+        update();
+        return;
+      }
+      if (data.type !== 'tool') return;
+      const envelope = { id: data.id, type: 'result', code: data.code };
+      try {
+        const result = await invoke(data.name, data.args);
+        port.postMessage({ ...envelope, result });
+      } catch {
+        port.postMessage({ ...envelope, error: true });
+      }
+    };
+    room.hasPanel = true;
+    update();
+  });
+}
+export async function start(brief: Brief, practice: boolean | 'panel') {
   if (room.submitted) return;
+  if (practice === 'panel') {
+    proposal = brief;
+    panel?.postMessage({
+      type: 'choose',
+      pitch: { ...brief, roomCode: room.state.roomCode },
+    });
+    return;
+  }
   Object.assign(room.state.pitch, brief);
   room.state.openingDraft = brief.openingPitch;
   room.mode = practice ? 'practice' : 'agent';
@@ -472,6 +544,8 @@ export function reply(text: string) {
   };
   s.pitch.transcript += '\n' + answer;
   add('founder', s.pitch.founderName, answer);
+  if (room.mode === 'panel')
+    room.progress = 'Answer recorded. Waiting for the panel…';
   if (room.mode === 'practice') void advance(answer);
   update();
 }
@@ -510,6 +584,8 @@ export function decide(action: OfferDecision['action'], bid?: Bid) {
     equity: bid?.equity,
   };
   if (action === 'accept' && bid) s.acceptedBid = bid;
+  if (action === 'counter') room.countered = true;
+  if (room.mode === 'panel') room.progress = 'Preparing the verdict…';
   if (room.mode === 'practice') void verdict();
   update();
 }
@@ -523,6 +599,8 @@ function tick() {
   );
   if (!s.pitch.secondsLeft) {
     finish(0, 'Time is up. Start another round to try again.', 0, true);
+    if (room.mode === 'panel')
+      panel?.postMessage({ type: 'closed', code: s.roomCode });
     return;
   }
   if (s.founderTurn.status === 'awaiting' && now >= s.founderTurn.deadline!) {

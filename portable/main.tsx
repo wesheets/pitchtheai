@@ -24,6 +24,7 @@ import { JUDGES, DIFFICULTY_META } from '../lib/panel';
 import type { Bid, PitchDifficulty } from '../app/pitch-arena';
 import {
   appeal,
+  listenForPanel,
   decide,
   promptText,
   reply,
@@ -67,9 +68,18 @@ function Panel() {
             <p>
               {s.pitch.founderName} ·{' '}
               {s.pitch.equity
-                ? usd(s.pitch.askAmount) + ' for ' + s.pitch.equity + '%'
+                ? 'Asked for ' +
+                  usd(s.pitch.askAmount) +
+                  ' for ' +
+                  s.pitch.equity +
+                  '%'
                 : 'Competition'}{' '}
-              · {mode === 'practice' ? 'Practice' : 'WebMCP'}
+              ·{' '}
+              {mode === 'practice'
+                ? 'Practice'
+                : mode === 'panel'
+                  ? 'My AIs'
+                  : 'WebMCP'}
             </p>
           </>
         ) : (
@@ -104,9 +114,13 @@ function Panel() {
                       : '0%') + ' 35%',
               }}
             />
-            {live || finished ? (
+            {(live || finished) &&
+            (mode !== 'panel' ||
+              (judge.answerQuality && judge.answerQuality !== 'unrated')) ? (
               <strong>
-                {judge.state === 'out' ? 'Out' : judge.interest + '%'}
+                {judge.state === 'out'
+                  ? 'Out'
+                  : judge.interest + (mode === 'panel' ? '/100' : '%')}
               </strong>
             ) : null}
             <div className="identity">
@@ -115,6 +129,11 @@ function Panel() {
                 <span> {judge.name.split(' ')[1]}</span>
               </b>
               <p>{judge.role}</p>
+              {room.labels[i] && (
+                <div className="agent-label" title={room.labels[i]}>
+                  {room.labels[i]}
+                </div>
+              )}
             </div>
           </article>
         ))}
@@ -128,7 +147,11 @@ function Panel() {
             </span>
             <span>
               <Activity />
-              {s.pitch.favorability}% interest
+              {mode === 'panel'
+                ? finished
+                  ? 'Panel score ' + s.pitch.score + '/100'
+                  : Math.min(s.pitch.round, 4) + ' of 4 questions'
+                : s.pitch.favorability + '% interest'}
             </span>
           </>
         ) : (
@@ -153,7 +176,7 @@ function Setup() {
     [equity, stake] = useState('10');
   const [level, difficulty] = useState<PitchDifficulty>('medium'),
     [problem, error] = useState('');
-  const submit = async (practice: boolean) => {
+  const submit = async (practice: boolean | 'panel') => {
     if (!fields.company.trim() || !fields.pitch.trim()) {
       error('Add your venture and opening pitch, or try the example.');
       return;
@@ -281,20 +304,37 @@ function Setup() {
       </div>
       {(problem || room.error) && <p role="alert">{problem || room.error}</p>}
       <div className="buttons">
-        <button className="primary" onClick={() => submit(true)}>
+        <button
+          className={room.hasPanel ? '' : 'primary'}
+          onClick={() => submit(true)}
+        >
           <Play fill="currentColor" />
           Start practice
         </button>
-        <button onClick={() => submit(false)} disabled={!supported()}>
-          <Sparkles />
-          Invite my AI
-        </button>
+        {room.hasPanel ? (
+          <button className="primary" onClick={() => submit('panel')}>
+            <Sparkles />
+            Use My AIs
+          </button>
+        ) : (
+          <button onClick={() => submit(false)} disabled={!supported()}>
+            <Sparkles />
+            Invite my AI
+          </button>
+        )}
       </div>
       <p className="note">
-        {supported()
-          ? 'Practice is scripted. Inviting your AI shares this pitch and your replies with the attached WebMCP agent.'
-          : 'Scripted practice · Live judges need a WebMCP browser.'}
+        {room.hasPanel
+          ? 'Rehearse with a script or choose one or more of your connected AIs.'
+          : supported()
+            ? 'Practice is scripted. Inviting your AI shares this pitch and your replies with the attached WebMCP agent.'
+            : 'Scripted practice · Live judges need a WebMCP browser.'}
       </p>
+      {room.hasPanel && supported() && (
+        <button className="text" onClick={() => submit(false)}>
+          Invite a browser agent via WebMCP
+        </button>
+      )}
     </>
   );
 }
@@ -350,7 +390,8 @@ function Offers() {
             <button className="primary" onClick={() => decide('accept', b)}>
               Accept offer
             </button>
-            {room.mode === 'agent' && (
+            {(room.mode === 'agent' ||
+              (room.mode === 'panel' && !room.countered)) && (
               <button
                 onClick={() => {
                   choose(b);
@@ -415,7 +456,11 @@ function Round() {
   return (
     <>
       <div className="row">
-        <small>{offers ? 'Deal table' : judge.name + ' · ' + judge.role}</small>
+        <small>
+          {offers
+            ? 'Deal table'
+            : judge.name + ' · ' + (room.labels[room.active] || judge.role)}
+        </small>
         {until && (waiting || offers || rescue) && (
           <b className="timer">
             {clock(Math.max(0, Math.ceil((until - room.now) / 1000)))}
@@ -435,17 +480,21 @@ function Round() {
                   : 'The panel is deliberating'}
             </h2>
             <p>
-              {rescue
-                ? s.judgeRescue.outReason
-                : waiting
-                  ? judge.spoken
-                  : s.acceptedBid
-                    ? 'Offer accepted. Waiting for the verdict.'
-                    : s.founderTurn.status === 'timed_out'
-                      ? 'Time ran out for that answer.'
-                      : s.founderTurn.status === 'answered'
-                        ? 'Your answer is in. Waiting for your agent.'
-                        : judge.spoken}
+              {room.mode === 'panel' && !waiting
+                ? room.progress
+                : rescue
+                  ? s.judgeRescue.outReason
+                  : waiting
+                    ? room.mode === 'panel'
+                      ? judge.role
+                      : judge.spoken
+                    : s.acceptedBid
+                      ? 'Offer accepted. Waiting for the verdict.'
+                      : s.founderTurn.status === 'timed_out'
+                        ? 'Time ran out for that answer.'
+                        : s.founderTurn.status === 'answered'
+                          ? 'Your answer is in. Waiting for your agent.'
+                          : judge.spoken}
             </p>
           </section>
           {(waiting || rescue) && (
@@ -500,10 +549,24 @@ function Result() {
       </h2>
       {s.acceptedBid && (
         <b>
+          {JUDGES.find((j) => j.id === s.acceptedBid?.judgeId)?.name} ·{' '}
           {usd(s.acceptedBid.amount)} for {s.acceptedBid.equity}%
         </b>
       )}
       <p>{s.pitch.summary}</p>
+      {room.mode === 'panel' && s.pitch.endReason !== 'timeout' && (
+        <details className="ratings">
+          <summary>Individual scores</summary>
+          {s.judges.map((j, i) => (
+            <div key={j.id}>
+              <b>
+                {j.name} · {room.labels[i]} · {j.interest}/100
+              </b>
+              <p>{j.spoken}</p>
+            </div>
+          ))}
+        </details>
+      )}
       <button className="primary" onClick={reset}>
         <RotateCcw />
         Play again
@@ -575,7 +638,11 @@ function App() {
           {mode === 'setup' ? (
             <Setup />
           ) : status === 'lobby' ? (
-            <Waiting />
+            mode === 'panel' ? (
+              <p>Starting your panel…</p>
+            ) : (
+              <Waiting />
+            )
           ) : status === 'live' ? (
             <Round key={s.pitch.round + s.judgeRescue.status} />
           ) : (
@@ -631,8 +698,10 @@ function App() {
                 <b>02 · Meet the judges</b>
                 <br />
                 Practice asks four scripted questions. Longer, specific answers
-                with numbers earn points. With WebMCP, your attached AI runs the
-                panel and scores your pitch.
+                with numbers earn points. In BringMy Apps, you can assign your
+                saved AIs to the four seats. Each asks a question, then scores
+                the same conversation. With WebMCP, your attached AI runs the
+                panel.
               </p>
               <p>
                 <b>03 · Make the call</b>
@@ -649,11 +718,13 @@ function App() {
             <>
               <p>
                 Room {s.roomCode} ·{' '}
-                {mode === 'agent'
-                  ? 'WebMCP'
-                  : mode === 'practice'
-                    ? 'Scripted practice'
-                    : 'Lobby'}
+                {mode === 'panel'
+                  ? 'My AIs'
+                  : mode === 'agent'
+                    ? 'WebMCP'
+                    : mode === 'practice'
+                      ? 'Scripted practice'
+                      : 'Lobby'}
               </p>
               {!s.conversation.length && <p>No turns yet.</p>}
               {s.conversation.map((m) => (
@@ -676,5 +747,6 @@ function App() {
     </main>
   );
 }
+listenForPanel();
 receiveHost(() => room.notify());
 createRoot(document.getElementById('root')!).render(<App />);
