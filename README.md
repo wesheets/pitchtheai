@@ -1,5 +1,7 @@
 # Pitch The AI
 
+See the [portable Playground edition](portable/README.md) for the full-screen game, WebMCP demo and creator walkthrough.
+
 Pitch The AI is a live, theatrical pitch simulator controlled by a browser AI through WebMCP. The founder speaks or types while four distinct AI investors question the pitch, react to evidence, lose patience, leave the room, make competing offers, and deliver a final verdict.
 
 Visit [pitchtheai.com](https://pitchtheai.com), then enter the arena at [pitchtheai.com/play](https://pitchtheai.com/play).

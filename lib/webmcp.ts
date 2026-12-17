@@ -53,6 +53,7 @@ type PitchSnapshot = {
     judgeId: JudgeId;
     state: 'listening' | 'pressing' | 'bidding' | 'out';
     interest: number;
+    mood?: JudgeMood;
     spoken: string;
     question?: string;
     reactionStyle?: 'neutral' | 'laughing' | 'exasperated';
@@ -89,7 +90,7 @@ type PitchSnapshot = {
     >;
   };
 };
-type RegisterToolArgs = {
+export type RegisterToolArgs = {
   name: string;
   description: string;
   inputSchema: Record<string, unknown>;
@@ -101,7 +102,7 @@ type RegisterToolArgs = {
   execute: (args: Record<string, unknown>) => unknown;
 };
 
-type PitchToolOptions = {
+export type PitchToolOptions = {
   getSnapshot: () => PitchSnapshot;
   startPitch: (next?: Partial<PitchSnapshot['pitch']>) => Promise<void>;
   updatePitchDetails: (update: PitchDetailsUpdate) => void;
@@ -232,16 +233,14 @@ const reactionSchema = {
   additionalProperties: false,
 };
 
-export function registerPitchTools(options: PitchToolOptions) {
-  if (
-    typeof document === 'undefined' ||
-    typeof document.modelContext?.registerTool !== 'function'
-  ) {
+export function registerPitchTools(
+  options: PitchToolOptions,
+  modelContext = typeof document === 'undefined' ? undefined : document.modelContext,
+) {
+  if (!modelContext?.registerTool) {
     options.onStatus('browser-only');
     return () => undefined;
   }
-
-  const modelContext = document.modelContext;
   const existing = activePitchToolRegistration;
   if (
     existing &&
