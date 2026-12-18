@@ -70,7 +70,7 @@ test('live mode binds the room, preserves founder decisions and removes registra
   const { game, installed } = await setup();
   assert.equal(installed.size, 0);
   await game.start(brief, false);
-  assert.equal(installed.size, 10);
+  assert.equal(installed.size, 12);
   const start = installed.get('start_pitch');
   const context = installed.get('get_pitch_context');
   const args = game.startArgs();
@@ -114,4 +114,143 @@ test('live mode binds the room, preserves founder decisions and removes registra
   assert.equal(installed.size, 0);
   await game.start(brief, false);
   await assert.rejects(context({}), /closed/);
+});
+
+const samplePhoto = {
+  url: 'data:image/jpeg;base64,YWJj',
+  lighting: 'dim',
+  aspect: 'portrait',
+};
+for (const keep of [true, false]) {
+  test(
+    'invited judge pauses for one opt-in photo and resumes after ' +
+      (keep ? 'skip' : 'review'),
+    async () => {
+      const { game, installed } = await setup();
+      game.room.photo = samplePhoto;
+      game.room.sharePhoto = true;
+      await game.start(brief, false);
+      const call = (name, args = {}) => installed.get(name)(args);
+      await call('start_pitch', game.startArgs());
+      const s = game.room.state;
+      const judge = {
+        judgeId: 'maya',
+        state: 'pressing',
+        interest: 50,
+        mood: 'intrigued',
+        reactionStyle: 'neutral',
+        spoken: 'Please adjust the lighting.',
+        answerQuality: 'unrated',
+      };
+      const post = (fields) =>
+        call('post_judge_turn', {
+          roundSummary: 'Presentation',
+          judge: { ...judge, ...fields },
+        });
+      const review = () =>
+        call('review_pitch_evidence', {
+          reviews: [
+            {
+              materialId: s.materials[0].id,
+              summary: 'Lighting is low in this photo.',
+            },
+          ],
+        });
+      await assert.rejects(
+        post({ presentationReset: true }),
+        /evidence|material|review/i,
+      );
+      await review();
+      await call('update_pitch_details', {
+        companyName: brief.companyName,
+        equity: 10,
+        askAmount: 80000,
+        mood: 'tense',
+        soundtrack: 'tense',
+        favorability: 45,
+      });
+      assert.equal(s.pitch.soundtrack, 'tense');
+      await post({ presentationReset: true });
+      const wait = call('wait_for_founder_readiness_photo', {
+        timeoutSeconds: 2,
+      });
+      s.presentationReset.requestedAt -= 30000;
+      await assert.rejects(post({ question: 'Ready?' }), /paused/);
+      game.retake(
+        keep
+          ? undefined
+          : { ...samplePhoto, url: 'data:image/jpeg;base64,ZGVm' },
+      );
+      assert.equal((await wait).status, keep ? 'skipped' : 'captured');
+      if (!keep) {
+        assert.equal(s.materials.length, 1);
+        assert.equal(s.materials[0].url, 'data:image/jpeg;base64,ZGVm');
+        await assert.rejects(post({ question: 'Ready?' }), /review/i);
+        await review();
+      }
+      assert.ok(s.pauseState.totalPausedSeconds >= 30);
+      await assert.rejects(post({ judgeId: 'theo' }), /same judge/);
+      await assert.rejects(post({ presentationReset: true }), /already/);
+      await post({ question: 'Ready?' });
+      assert.equal(s.founderTurn.status, 'awaiting');
+      game.reset();
+      assert.equal(game.room.photo, undefined);
+      assert.equal(game.room.state.materials.length, 0);
+    },
+  );
+}
+test('photo without consent stays outside the agent snapshot', async () => {
+  const { game, installed } = await setup();
+  game.room.photo = samplePhoto;
+  await game.start(brief, false);
+  const context = await installed.get('start_pitch')(game.startArgs());
+  assert.equal(JSON.stringify(context).includes(samplePhoto.url), false);
+  assert.equal(game.room.state.materials.length, 0);
+});
+
+test('browser agent cannot advance during a pause or bypass a recalled judge', async () => {
+  const { game, installed } = await setup();
+  await game.start(brief, false);
+  await installed.get('start_pitch')(game.startArgs());
+  const post = (id) =>
+    installed.get('post_judge_turn')({
+      roundSummary: 'Strategy',
+      judge: {
+        judgeId: id,
+        interest: 60,
+        mood: 'intrigued',
+        state: 'pressing',
+        question: 'Who pays?',
+        spoken: 'Show me.',
+        reactionStyle: 'neutral',
+        answerQuality: 'unrated',
+      },
+    });
+  await post('maya');
+  const s = game.room.state,
+    deadline = s.founderTurn.deadline;
+  game.pause();
+  s.pauseState.pausedAt -= 10000;
+  assert.equal(s.pauseState.status, 'paused');
+  await assert.rejects(post('maya'), /paused/);
+  game.reply('While paused');
+  assert.equal(s.founderTurn.status, 'awaiting');
+  game.resume();
+  assert.ok(s.founderTurn.deadline >= deadline + 10000);
+  assert.equal(game.pauseCandidate(), undefined);
+  game.reply('Restaurants');
+  const id = s.pauseState.penalizedJudgeId;
+  game.recall(id);
+  assert.equal(s.judgeLifeline.status, 'pending');
+  await assert.rejects(post('maya'), /recalled/);
+  await assert.rejects(
+    installed.get('post_panel_verdict')({
+      summary: 'test',
+      score: 50,
+      amountRaised: 0,
+    }),
+    /recalled/,
+  );
+  await post(id);
+  assert.equal(s.judgeLifeline.status, 'resolved');
 });

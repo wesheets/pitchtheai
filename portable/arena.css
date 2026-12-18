@@ -786,3 +786,266 @@ summary {
     font-size: 11px;
   }
 }
+
+.arena,
+.arena::after {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+.arena {
+  background-size: cover;
+  background-position: center;
+  z-index: -1;
+}
+.arena::after {
+  content: '';
+  background:
+    linear-gradient(90deg, #06080c80, #07080c30 58%, #06080cc9),
+    linear-gradient(#09090ccb, transparent 22%, #08080c2b 74%, #09090ccb);
+}
+main {
+  isolation: isolate;
+}
+.embedded header,
+header {
+  background: #09090db5;
+  backdrop-filter: blur(15px);
+  box-shadow: 0 0 0 100vmax #09090db5;
+  clip-path: inset(0 -100vmax);
+}
+.headline {
+  position: relative;
+  text-shadow: 0 2px 16px #000;
+}
+.mic,
+.avatar {
+  position: absolute;
+  right: 6%;
+  bottom: 0;
+  width: 24%;
+  max-height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 16px #0008);
+}
+.avatar {
+  width: 23%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid #ffc075;
+  object-fit: cover;
+}
+.headline h1,
+.headline > p {
+  max-width: 70%;
+}
+.live .mic,
+.final .mic {
+  width: 15%;
+}
+.desk {
+  background: linear-gradient(135deg, #1d1c1bf7, #111217f7);
+  box-shadow: 0 16px 70px #0008;
+  border-color: #f9d7a62e;
+  gap: 16px;
+  padding: clamp(20px, 2vw, 32px);
+}
+.live .question h2,
+.live .desk > h2 {
+  font-size: clamp(22px, 1.92vw, 32px);
+  line-height: 1.18;
+  letter-spacing: -0.036em;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.live .question p {
+  font-size: 15px;
+}
+.timer {
+  font-variant-numeric: tabular-nums;
+  padding: 3px 10px;
+  border-radius: 10px;
+  color: #ffb17f;
+  background: #ff77331a;
+}
+.meta span {
+  text-shadow: 0 1px 5px #000;
+  color: #eee5dd;
+}
+article {
+  box-shadow: 0 8px 34px #0008;
+}
+.live article:not(.active) {
+  filter: brightness(0.76);
+}
+.photo-row,
+.consent,
+.sound {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.photo-row > span,
+.consent {
+  font-size: 12px;
+  color: #c9c3c1;
+}
+.photo-row .text:first-of-type {
+  color: #ffb38a;
+  padding: 0;
+}
+.photo-row img {
+  width: 58px;
+  height: 58px;
+  object-fit: contain;
+  border-radius: 9px;
+  background: #090a0a;
+}
+.consent {
+  align-items: flex-start;
+  margin: 9px 0 2px;
+  cursor: pointer;
+}
+.consent input {
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  flex-shrink: 0;
+  margin: 2px 0;
+  accent-color: var(--accent);
+}
+.founder .note {
+  margin: 13px auto;
+}
+.sound input {
+  accent-color: var(--accent);
+  width: 70px;
+  height: 20px;
+  min-height: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.sound button {
+  text-transform: capitalize;
+  color: #ffc79c;
+}
+.sound small {
+  font-size: 10px;
+}
+@media (min-width: 901px) {
+  .stage {
+    padding: 24px 0;
+    grid-template-columns: minmax(0, 1.25fr) minmax(438px, 1fr);
+  }
+  .lobby .desk textarea {
+    min-height: 86px;
+  }
+  .live .desk {
+    gap: 20px;
+  }
+  .lobby h1 {
+    font-size: clamp(49px, 5.55vw, 90px);
+  }
+  .live h1,
+  .final h1 {
+    font-size: clamp(40px, 4.65vw, 78px);
+  }
+}
+@media (max-width: 1100px) {
+  .sound input {
+    display: none;
+  }
+}
+@media (max-width: 900px) {
+  .mobile-built,
+  .mic {
+    display: none;
+  }
+  .headline {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .headline h1 {
+    max-width: 100%;
+    margin: 0;
+  }
+  .headline .avatar {
+    position: static;
+    width: 44px;
+  }
+  .live .headline h1,
+  .final .headline h1 {
+    display: block;
+    font-size: 21px;
+    line-height: 1.12;
+  }
+  .live .desk,
+  .desk {
+    gap: 13px;
+    padding: 16px;
+  }
+  .live .question h2 {
+    font-size: clamp(20px, 4.8vw, 25px);
+  }
+  .sound {
+    gap: 0;
+  }
+  .sound small {
+    display: none;
+  }
+  header {
+    gap: 2px;
+  }
+  nav button {
+    padding: 0 6px;
+  }
+  .brand {
+    white-space: nowrap;
+  }
+}
+@media (max-width: 410px) {
+  .brand span {
+    display: none;
+  }
+  .brand {
+    font-size: 15px;
+  }
+  nav button {
+    padding: 0 5px;
+    font-size: 11px;
+  }
+  .embedded header {
+    padding-left: 40px;
+  }
+  nav svg {
+    width: 16px;
+  }
+}
+
+.live-turn:not([hidden]) {
+  display: contents;
+}
+.evidence {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  font-size: 13px;
+  color: var(--dim);
+}
+.evidence .note {
+  text-align: left;
+  margin: 6px 0;
+}
+.evidence summary {
+  color: inherit;
+  font-weight: 500;
+}
+.live-turn .row small {
+  margin-right: auto;
+}
+.live-turn .row .text {
+  padding: 0 4px;
+}

@@ -56,6 +56,16 @@ export function Behind() {
             'The room code and terms must match the visible pitch.',
           ],
           [
+            'The room reacts',
+            'update_pitch_details',
+            'Judges select a cue from a fixed list. The player controls the sound.',
+          ],
+          [
+            'A photo break',
+            'wait_for_founder_readiness_photo',
+            'One optional retake pauses the clock. Only the founder can replace or keep the photo.',
+          ],
+          [
             'A judge takes the floor',
             'post_judge_turn',
             'The tool updates a portrait and opens one question.',

@@ -1,5 +1,8 @@
 import { createRoot } from 'react-dom/client';
 import { useEffect, useReducer, useState } from 'react';
+import { Founder, PhotoBreak } from './Founder';
+import { ReadAloud } from './ReadAloud';
+import { Sound } from './Sound';
 import { Behind, copyText } from './Behind';
 import {
   Activity,
@@ -23,6 +26,11 @@ import {
 import { JUDGES, DIFFICULTY_META } from '../lib/panel';
 import type { Bid, PitchDifficulty } from '../app/pitch-arena';
 import {
+  pause,
+  pauseCandidate,
+  resume,
+  canRecall,
+  recall,
   appeal,
   listenForPanel,
   decide,
@@ -35,6 +43,8 @@ import {
 } from './room';
 import { receiveHost, supported } from './tools';
 
+declare const STAGE: { arena: string; mic: string };
+const stage = STAGE;
 declare const PORTRAITS: string[];
 const clock = (s: number) =>
   Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
@@ -54,6 +64,12 @@ function Panel() {
   return (
     <section className="panel">
       <div className="headline">
+        {/* oxlint-disable-next-line next/no-img-element -- embedded assets in offline HTML */}
+        <img
+          className={room.photo ? 'avatar' : 'mic'}
+          src={room.photo?.url || stage.mic}
+          alt={room.photo ? 'Founder' : ''}
+        />
         <small>
           <i />
           {live
@@ -143,7 +159,10 @@ function Panel() {
           <>
             <span>
               <Clock3 />
-              {clock(s.pitch.secondsLeft)} left
+              {s.pauseState.status === 'paused' ||
+              ['awaiting', 'captured'].includes(s.presentationReset.status)
+                ? 'Paused'
+                : clock(s.pitch.secondsLeft) + ' left'}
             </span>
             <span>
               <Activity />
@@ -285,6 +304,19 @@ function Setup() {
           onChange={(e) => set({ ...fields, pitch: e.target.value })}
         />
       </label>
+      <Founder />
+      {supported() && (
+        <details className="evidence">
+          <summary>
+            Pitch slide for WebMCP{room.slide ? ' · Attached' : ''}
+          </summary>
+          <p className="note">
+            Inviting a browser agent shares this resized image for review.
+            Practice and My AIs skip the slide.
+          </p>
+          <Founder slide />
+        </details>
+      )}
       <div className="levels">
         <div className="row">
           Difficulty
@@ -447,6 +479,8 @@ function Round() {
   const judge = s.judges[active],
     rescue = s.judgeRescue.status === 'offered',
     waiting = s.founderTurn.status === 'awaiting';
+  if (['awaiting', 'captured'].includes(s.presentationReset.status))
+    return <PhotoBreak />;
   const offers = s.offerDecision.status === 'choosing';
   const until = offers
     ? s.offerDecision.deadline
@@ -461,6 +495,9 @@ function Round() {
             ? 'Deal table'
             : judge.name + ' · ' + (room.labels[room.active] || judge.role)}
         </small>
+        {waiting && s.pauseState.status !== 'paused' && (
+          <ReadAloud line={s.founderTurn.question} seat={active} />
+        )}
         {until && (waiting || offers || rescue) && (
           <b className="timer">
             {clock(Math.max(0, Math.ceil((until - room.now) / 1000)))}
@@ -471,7 +508,7 @@ function Round() {
         <Offers />
       ) : (
         <>
-          <section aria-live="polite">
+          <section className="question" aria-live="polite">
             <h2>
               {rescue
                 ? 'One last chance'
@@ -590,8 +627,13 @@ function App() {
     window.scrollTo(0, 0);
   }, [mode, s.pitch.status]);
   const status = s.pitch.status;
+  const paused = s.pauseState.status === 'paused';
   return (
     <main className={status + (standalone ? '' : ' embedded')}>
+      <div
+        className="arena"
+        style={{ backgroundImage: 'url(' + stage.arena + ')' }}
+      />
       <header>
         <div className="brand">
           {standalone && (
@@ -602,6 +644,15 @@ function App() {
           Pitch the AI
         </div>
         <nav>
+          <Sound
+            cue={paused ? 'silence' : s.pitch.soundtrack}
+            heartbeat={
+              status === 'live' &&
+              s.pitch.secondsLeft <= 120 &&
+              s.presentationReset.status !== 'awaiting' &&
+              s.presentationReset.status !== 'captured'
+            }
+          />
           {mode !== 'setup' && (
             <button onClick={() => show('End round')}>End round</button>
           )}
@@ -644,9 +695,44 @@ function App() {
               <Waiting />
             )
           ) : status === 'live' ? (
-            <Round key={s.pitch.round + s.judgeRescue.status} />
+            <div className="live-turn" hidden={paused}>
+              <Round key={s.pitch.round + s.judgeRescue.status} />
+            </div>
           ) : (
             <Result />
+          )}
+          {paused && (
+            <>
+              <small>Arena paused</small>
+              <h2>Take a moment</h2>
+              <p>
+                Your answer and remaining time are saved in this tab.{' '}
+                {
+                  s.judges.find((j) => j.id === s.pauseState.penalizedJudgeId)
+                    ?.name
+                }{' '}
+                left the panel.
+              </p>
+              <button className="primary" onClick={resume}>
+                Resume pitch
+              </button>
+            </>
+          )}
+          {pauseCandidate() && (
+            <button className="text" onClick={() => show('Pause the arena?')}>
+              Pause round
+            </button>
+          )}
+          {canRecall() && (
+            <div className="buttons">
+              {s.judges
+                .filter((j) => j.state === 'out')
+                .map((j) => (
+                  <button key={j.id} onClick={() => recall(j.id)}>
+                    Recall {j.name.split(' ')[0]}
+                  </button>
+                ))}
+            </div>
           )}
           {mode !== 'setup' && (
             <button className="text" onClick={() => show('Room activity')}>
@@ -671,6 +757,24 @@ function App() {
           </div>
           {modal === 'How this was built' ? (
             <Behind />
+          ) : modal === 'Pause the arena?' ? (
+            <>
+              <p>
+                You can pause once. {pauseCandidate()?.name || 'One judge'} will
+                leave the panel. After answering you can use your second chance
+                to recall a judge for one final question.
+              </p>
+              <button
+                disabled={!pauseCandidate()}
+                className="primary"
+                onClick={() => {
+                  pause();
+                  show('');
+                }}
+              >
+                Pause and lose one judge
+              </button>
+            </>
           ) : modal === 'End round' ? (
             <>
               <p>
@@ -708,6 +812,12 @@ function App() {
                 <br />
                 Only you can answer questions and decide whether to take a deal.
                 The timer runs while this window is open.
+              </p>
+              <p>
+                Turn on sound to hear the arena respond to the panel. The
+                heartbeat joins in the last two minutes. Photo feedback is
+                optional. You can keep your original shot if a judge asks for a
+                retake.
               </p>
               <p>
                 Closing the game clears this session. Your chosen agent may

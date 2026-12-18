@@ -1,16 +1,69 @@
 import { build } from 'esbuild';
+import { execFileSync } from 'node:child_process';
 import sharp from 'sharp';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 
 const out = 'outputs';
 await mkdir(out, { recursive: true });
+// Keep both full recordings inside the offline sandbox. Pin the Ogg serial
+// so a repeat build on the same toolchain produces the same trusted digest.
+function recording(name) {
+  const data = execFileSync(
+    'ffmpeg',
+    [
+      '-v',
+      'error',
+      '-i',
+      'public/audio/' + name + '.mp3',
+      '-vn',
+      '-map_metadata',
+      '-1',
+      '-ac',
+      '1',
+      '-ar',
+      '24000',
+      '-c:a',
+      'libopus',
+      '-b:a',
+      '12000',
+      '-vbr',
+      'constrained',
+      '-frame_duration',
+      '60',
+      '-fflags',
+      '+bitexact',
+      '-flags:a',
+      '+bitexact',
+      '-serial_offset',
+      '1',
+      '-f',
+      'ogg',
+      'pipe:1',
+    ],
+    { maxBuffer: 2000000 },
+  );
+  return data.toString('base64');
+}
+const tracks = {
+  cinematic: recording('elevenlabs-cinematic'),
+  game: recording('red-button-countdown'),
+};
+const [arena, mic] = await Promise.all(
+  ['room', 'microphone'].map(async (key, i) => {
+    const data = await sharp('public/arena-' + key + '-v2.png')
+      .resize(i ? 190 : 1440)
+      .webp({ quality: 73 })
+      .toBuffer();
+    return 'data:image/webp;base64,' + data.toString('base64');
+  }),
+);
 const portraits = await Promise.all(
   ['maya-cross', 'julian-voss', 'priya-nair', 'theo-grant'].map(
     async (name) => {
       const bytes = await sharp('public/judges/' + name + '-sprite.png')
-        .resize(1260)
-        .webp({ quality: 82 })
+        .resize(924)
+        .webp({ quality: 74 })
         .toBuffer();
       return 'data:image/webp;base64,' + bytes.toString('base64');
     },
@@ -25,6 +78,8 @@ const [js, css, license] = await Promise.all([
     legalComments: 'inline',
     define: {
       PORTRAITS: JSON.stringify(portraits),
+      TRACKS: JSON.stringify(tracks),
+      STAGE: JSON.stringify({ arena, mic }),
       'process.env.NODE_ENV': '"production"',
     },
     target: 'es2022',
@@ -34,6 +89,7 @@ const [js, css, license] = await Promise.all([
   Promise.all(
     [
       'LICENSE',
+      'AUDIO_ASSET_NOTICE.md',
       ...['react', 'react-dom', 'scheduler', 'lucide-react'].map(
         (name) => 'node_modules/' + name + '/LICENSE',
       ),
@@ -61,7 +117,7 @@ const manifest = {
   html,
 };
 const bytes = Buffer.byteLength(JSON.stringify(html));
-if (bytes > 1536 * 1024) throw Error('Exceeds BringMy package limit');
+if (bytes > 1536 * 1024) throw Error('Exceeds BringMy package limit: ' + bytes);
 await Promise.all([
   writeFile(out + '/Pitch-the-AI.html', html),
   writeFile(
