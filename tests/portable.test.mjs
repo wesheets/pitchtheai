@@ -52,6 +52,9 @@ test('practice uses the panel without granting agent access', async () => {
   await game.start(brief, true);
   assert.equal(installed.size, 0);
   for (let n = 0; n < 4; n++) {
+    assert.equal(game.room.state.founderTurn.status, 'presenting');
+    assert.equal(game.room.state.founderTurn.deadline, undefined);
+    game.respond();
     assert.equal(game.room.state.founderTurn.status, 'awaiting');
     game.reply(
       'We charge 20 dollars per member and our ten partners bring in 200 dollars a month.',
@@ -96,6 +99,7 @@ test('live mode binds the room, preserves founder decisions and removes registra
     winningJudgeId: 'priya',
   };
   await assert.rejects(close(outcome), /not answered/);
+  game.respond();
   game.reply('Our gross margin is 62%.');
   assert.equal(
     (await installed.get('wait_for_founder_response')({})).response,
@@ -192,7 +196,7 @@ for (const keep of [true, false]) {
       await assert.rejects(post({ judgeId: 'theo' }), /same judge/);
       await assert.rejects(post({ presentationReset: true }), /already/);
       await post({ question: 'Ready?' });
-      assert.equal(s.founderTurn.status, 'awaiting');
+      assert.equal(s.founderTurn.status, 'presenting');
       game.reset();
       assert.equal(game.room.photo, undefined);
       assert.equal(game.room.state.materials.length, 0);
@@ -227,6 +231,7 @@ test('browser agent cannot advance during a pause or bypass a recalled judge', a
       },
     });
   await post('maya');
+  game.respond();
   const s = game.room.state,
     deadline = s.founderTurn.deadline;
   game.pause();
@@ -253,4 +258,43 @@ test('browser agent cannot advance during a pause or bypass a recalled judge', a
   );
   await post(id);
   assert.equal(s.judgeLifeline.status, 'resolved');
+});
+
+test('a weak pitch can win back one judge, lose another and use Second Chance', async () => {
+  const { game } = await setup();
+  await game.start(brief, true);
+  const s = game.room.state;
+  const settle = () => new Promise((resolve) => setImmediate(resolve));
+  const answer = async (text) => {
+    assert.equal(s.founderTurn.status, 'presenting');
+    game.respond();
+    game.reply(text);
+    await settle();
+  };
+  const evidence =
+    'We have 23 customers who pay $30 each month for reliable local service.';
+  await answer('Yes.');
+  assert.equal(s.founderTurn.judgeId, 'maya');
+  await answer('No.');
+  assert.equal(s.judgeRescue.status, 'offered');
+  s.judgeRescue.deadline = Date.now() + 5000;
+  game.respond();
+  assert.ok(s.judgeRescue.deadline > Date.now() + 18000);
+  game.appeal(evidence);
+  await settle();
+  assert.equal(s.judgeRescue.status, 'saved');
+  await answer('Yes.');
+  await answer('No.');
+  assert.equal(s.judgeRescue.judgeId, 'julian');
+  game.appeal('');
+  await settle();
+  await answer(evidence);
+  await answer(evidence);
+  assert.equal(game.canRecall(), true);
+  game.recall('julian');
+  await settle();
+  assert.equal(s.founderTurn.judgeId, 'julian');
+  await answer(evidence);
+  assert.equal(s.judgeLifeline.status, 'resolved');
+  assert.equal(s.offerDecision.status, 'choosing');
 });

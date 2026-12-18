@@ -78,6 +78,15 @@ const [js, css, license] = await Promise.all([
     legalComments: 'inline',
     define: {
       PORTRAITS: JSON.stringify(portraits),
+      REACTIONS: JSON.stringify(
+        'data:image/webp;base64,' +
+          (
+            await sharp('public/judges/judge-reactions-sprite.png')
+              .resize(740)
+              .webp({ quality: 65 })
+              .toBuffer()
+          ).toString('base64'),
+      ),
       TRACKS: JSON.stringify(tracks),
       STAGE: JSON.stringify({ arena, mic }),
       'process.env.NODE_ENV': '"production"',
@@ -85,7 +94,11 @@ const [js, css, license] = await Promise.all([
     target: 'es2022',
     charset: 'utf8',
   }),
-  readFile('portable/arena.css', 'utf8'),
+  Promise.all(
+    ['arena', 'stage'].map((name) =>
+      readFile('portable/' + name + '.css', 'utf8'),
+    ),
+  ).then((parts) => parts.join('\n')),
   Promise.all(
     [
       'LICENSE',

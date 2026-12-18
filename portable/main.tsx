@@ -1,11 +1,10 @@
 import { createRoot } from 'react-dom/client';
 import { useEffect, useReducer, useState } from 'react';
-import { Founder, PhotoBreak } from './Founder';
-import { ReadAloud } from './ReadAloud';
+import { Founder } from './Founder';
+import { launch, stage, Monitors, Metrics, Round } from './Stage';
 import { Sound } from './Sound';
 import { Behind, copyText } from './Behind';
 import {
-  Activity,
   CodeXml,
   ArrowRight,
   AudioLines,
@@ -19,7 +18,6 @@ import {
   Minimize,
   Play,
   RotateCcw,
-  Send,
   Sparkles,
   X,
 } from 'lucide-react';
@@ -31,11 +29,9 @@ import {
   resume,
   canRecall,
   recall,
-  appeal,
   listenForPanel,
   decide,
   promptText,
-  reply,
   reset,
   room,
   start,
@@ -43,11 +39,7 @@ import {
 } from './room';
 import { receiveHost, supported } from './tools';
 
-declare const STAGE: { arena: string; mic: string };
-const stage = STAGE;
-declare const PORTRAITS: string[];
-const clock = (s: number) =>
-  Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+room.launch = launch;
 const sample = {
   company: 'LoopBox',
   name: 'Avery',
@@ -55,135 +47,36 @@ const sample = {
     'We replace disposable takeout boxes with reusable containers. Twelve local restaurants already pay us $120 a month, and diners return 93% of boxes within a week.',
 };
 const blank = { company: '', name: '', pitch: '' };
-const portraits = PORTRAITS;
 const standalone = window.top === window;
-function Panel() {
-  const { state: s, mode } = room;
-  const live = s.pitch.status === 'live',
-    finished = s.pitch.status === 'final';
+function Lobby() {
   return (
     <section className="panel">
       <div className="headline">
-        {/* oxlint-disable-next-line next/no-img-element -- embedded assets in offline HTML */}
-        <img
-          className={room.photo ? 'avatar' : 'mic'}
-          src={room.photo?.url || stage.mic}
-          alt={room.photo ? 'Founder' : ''}
+        <div
+          className="lobby-mic"
+          style={{
+            backgroundImage: 'url(' + (room.photo?.url || stage.mic) + ')',
+          }}
         />
         <small>
           <i />
-          {live
-            ? 'In session'
-            : finished
-              ? 'Final verdict'
-              : 'The investor panel'}
+          The investor panel
         </small>
-        {live || finished ? (
-          <>
-            <h1>{s.pitch.companyName}</h1>
-            <p>
-              {s.pitch.founderName} ·{' '}
-              {s.pitch.equity
-                ? 'Asked for ' +
-                  usd(s.pitch.askAmount) +
-                  ' for ' +
-                  s.pitch.equity +
-                  '%'
-                : 'Competition'}{' '}
-              ·{' '}
-              {mode === 'practice'
-                ? 'Practice'
-                : mode === 'panel'
-                  ? 'My AIs'
-                  : 'WebMCP'}
-            </p>
-          </>
-        ) : (
-          <>
-            <h1>
-              Four minds.
-              <br />
-              <em>One pitch.</em>
-            </h1>
-            <p>Take the floor. Defend your idea. Win over the panel.</p>
-          </>
-        )}
-      </div>
-      <div className="portraits">
-        {s.judges.map((judge, i) => (
-          <article
-            key={judge.id}
-            className={
-              (live && room.active === i ? 'active ' : '') +
-              (judge.state === 'out' ? 'out' : '')
-            }
-          >
-            <div
-              className="photo"
-              style={{
-                backgroundImage: 'url(' + portraits[i] + ')',
-                backgroundPosition:
-                  (judge.mood === 'impressed'
-                    ? '100%'
-                    : judge.mood === 'intrigued' || (!live && !finished)
-                      ? '50%'
-                      : '0%') + ' 35%',
-              }}
-            />
-            {(live || finished) &&
-            (mode !== 'panel' ||
-              (judge.answerQuality && judge.answerQuality !== 'unrated')) ? (
-              <strong>
-                {judge.state === 'out'
-                  ? 'Out'
-                  : judge.interest + (mode === 'panel' ? '/100' : '%')}
-              </strong>
-            ) : null}
-            <div className="identity">
-              <b>
-                {judge.name.split(' ')[0]}
-                <span> {judge.name.split(' ')[1]}</span>
-              </b>
-              <p>{judge.role}</p>
-              {room.labels[i] && (
-                <div className="agent-label" title={room.labels[i]}>
-                  {room.labels[i]}
-                </div>
-              )}
-            </div>
-          </article>
-        ))}
+        <h1>
+          Four minds.
+          <br />
+          <em>One pitch.</em>
+        </h1>
+        <p>Take the floor. Defend your idea. Win over the panel.</p>
       </div>
       <div className="meta">
-        {live || finished ? (
-          <>
-            <span>
-              <Clock3 />
-              {s.pauseState.status === 'paused' ||
-              ['awaiting', 'captured'].includes(s.presentationReset.status)
-                ? 'Paused'
-                : clock(s.pitch.secondsLeft) + ' left'}
-            </span>
-            <span>
-              <Activity />
-              {mode === 'panel'
-                ? finished
-                  ? 'Panel score ' + s.pitch.score + '/100'
-                  : Math.min(s.pitch.round, 4) + ' of 4 questions'
-                : s.pitch.favorability + '% interest'}
-            </span>
-          </>
-        ) : (
-          <>
-            <span>
-              <Clock3 />
-              20 min max
-            </span>
-            <span>
-              <ChartNoAxesColumn />4 difficulty levels
-            </span>
-          </>
-        )}
+        <span>
+          <Clock3 />
+          20 min max
+        </span>
+        <span>
+          <ChartNoAxesColumn />4 difficulty levels
+        </span>
       </div>
     </section>
   );
@@ -473,101 +366,6 @@ function Offers() {
     </>
   );
 }
-function Round() {
-  const { state: s, active } = room;
-  const [answer, set] = useState('');
-  const judge = s.judges[active],
-    rescue = s.judgeRescue.status === 'offered',
-    waiting = s.founderTurn.status === 'awaiting';
-  if (['awaiting', 'captured'].includes(s.presentationReset.status))
-    return <PhotoBreak />;
-  const offers = s.offerDecision.status === 'choosing';
-  const until = offers
-    ? s.offerDecision.deadline
-    : rescue
-      ? s.judgeRescue.deadline
-      : s.founderTurn.deadline;
-  return (
-    <>
-      <div className="row">
-        <small>
-          {offers
-            ? 'Deal table'
-            : judge.name + ' · ' + (room.labels[room.active] || judge.role)}
-        </small>
-        {waiting && s.pauseState.status !== 'paused' && (
-          <ReadAloud line={s.founderTurn.question} seat={active} />
-        )}
-        {until && (waiting || offers || rescue) && (
-          <b className="timer">
-            {clock(Math.max(0, Math.ceil((until - room.now) / 1000)))}
-          </b>
-        )}
-      </div>
-      {offers ? (
-        <Offers />
-      ) : (
-        <>
-          <section className="question" aria-live="polite">
-            <h2>
-              {rescue
-                ? 'One last chance'
-                : waiting
-                  ? s.founderTurn.question
-                  : 'The panel is deliberating'}
-            </h2>
-            <p>
-              {room.mode === 'panel' && !waiting
-                ? room.progress
-                : rescue
-                  ? s.judgeRescue.outReason
-                  : waiting
-                    ? room.mode === 'panel'
-                      ? judge.role
-                      : judge.spoken
-                    : s.acceptedBid
-                      ? 'Offer accepted. Waiting for the verdict.'
-                      : s.founderTurn.status === 'timed_out'
-                        ? 'Time ran out for that answer.'
-                        : s.founderTurn.status === 'answered'
-                          ? 'Your answer is in. Waiting for your agent.'
-                          : judge.spoken}
-            </p>
-          </section>
-          {(waiting || rescue) && (
-            <>
-              <label>
-                {rescue ? 'Make your appeal' : 'Your answer'}
-                <textarea
-                  maxLength={2400}
-                  value={answer}
-                  onChange={(e) => set(e.target.value)}
-                  placeholder="Give the panel a specific example…"
-                />
-              </label>
-              <button
-                className="primary"
-                disabled={!answer.trim()}
-                onClick={() => (rescue ? appeal(answer) : reply(answer))}
-              >
-                <Send />
-                {rescue ? 'Send appeal' : 'Send answer'}
-              </button>
-              {rescue && (
-                <button onClick={() => appeal('')}>Let the judge go</button>
-              )}
-            </>
-          )}
-          {room.mode === 'practice' && (
-            <p className="note">
-              Practice score is based on answer length and use of numbers.
-            </p>
-          )}
-        </>
-      )}
-    </>
-  );
-}
 function Result() {
   const { state: s } = room;
   return (
@@ -683,9 +481,16 @@ function App() {
           )}
         </nav>
       </header>
-      <div className="stage">
-        <Panel />
+      {room.countdown > 0 && (
+        <output className="count-in">
+          <b key={room.countdown}>{room.countdown}</b>
+          <small>Entering the arena</small>
+        </output>
+      )}
+      <div className={status === 'lobby' ? 'stage' : 'theater'}>
+        {status === 'lobby' ? <Lobby /> : <Monitors />}
         <section className="desk">
+          {status !== 'lobby' && <Metrics />}
           {mode === 'setup' ? (
             <Setup />
           ) : status === 'lobby' ? (
@@ -696,7 +501,10 @@ function App() {
             )
           ) : status === 'live' ? (
             <div className="live-turn" hidden={paused}>
-              <Round key={s.pitch.round + s.judgeRescue.status} />
+              <Round
+                key={s.pitch.round + s.judgeRescue.status}
+                offers={<Offers />}
+              />
             </div>
           ) : (
             <Result />
@@ -718,27 +526,33 @@ function App() {
               </button>
             </>
           )}
-          {pauseCandidate() && (
-            <button className="text" onClick={() => show('Pause the arena?')}>
-              Pause round
-            </button>
-          )}
-          {canRecall() && (
-            <div className="buttons">
-              {s.judges
-                .filter((j) => j.state === 'out')
-                .map((j) => (
-                  <button key={j.id} onClick={() => recall(j.id)}>
-                    Recall {j.name.split(' ')[0]}
-                  </button>
-                ))}
-            </div>
-          )}
-          {mode !== 'setup' && (
-            <button className="text" onClick={() => show('Room activity')}>
-              View transcript <ChevronRight />
-            </button>
-          )}
+          <div className="deck-links">
+            {pauseCandidate() && (
+              <button className="text" onClick={() => show('Pause the arena?')}>
+                Pause round
+              </button>
+            )}
+            {canRecall() && (
+              <div className="buttons">
+                {s.judges
+                  .filter((j) => j.state === 'out')
+                  .map((j) => (
+                    <button
+                      className="recall"
+                      key={j.id}
+                      onClick={() => recall(j.id)}
+                    >
+                      Recall {j.name.split(' ')[0]}
+                    </button>
+                  ))}
+              </div>
+            )}
+            {mode !== 'setup' && (
+              <button className="text" onClick={() => show('Room activity')}>
+                View transcript <ChevronRight />
+              </button>
+            )}
+          </div>
         </section>
       </div>
       {modal && (
@@ -801,17 +615,23 @@ function App() {
               <p>
                 <b>02 · Meet the judges</b>
                 <br />
-                Practice asks four scripted questions. Longer, specific answers
-                with numbers earn points. In BringMy Apps, you can assign your
-                saved AIs to the four seats. Each asks a question, then scores
-                the same conversation. With WebMCP, your attached AI runs the
-                panel.
+                Practice uses scripted questions and follow-ups. Longer,
+                specific answers with numbers earn points. In BringMy Apps, you
+                can assign your saved AIs to the four seats. Judges can
+                challenge answers, leave or reconsider an appeal before scoring
+                the conversation. With WebMCP, your attached AI runs the panel.
               </p>
               <p>
                 <b>03 · Make the call</b>
                 <br />
                 Only you can answer questions and decide whether to take a deal.
                 The timer runs while this window is open.
+              </p>
+              <p>
+                Choose Respond to start the answer clock. A judge can press for
+                details or leave. Choose Wait, don’t go! within 20 seconds for a
+                20-second appeal. Second Chance lets you recall one departed
+                judge for a final question.
               </p>
               <p>
                 Turn on sound to hear the arena respond to the panel. The

@@ -4,7 +4,7 @@ This is the portable edition of [Pitch the AI](https://pitchtheai.com/). The sta
 
 ## Try a round
 
-Open **Pitch-the-AI.html** in a browser and choose **Try an example → Start practice**. Answer all four judges. Practice is scripted and scores the length and numerical specificity of your replies. It does not evaluate factual accuracy. In Investment mode, a practice score of at least 65 triggers a simulated offer. Only a player can accept it.
+Open **Pitch-the-AI.html** in a browser and choose **Try an example → Start practice**. Watch the four monitors descend after the countdown. Select **Respond** when you are ready. Your answer clock starts then. The 20-minute room clock keeps running. Press Ctrl or Command with Enter to submit. Minimize the conversation to look around without losing the draft. Practice is scripted and scores the length and numerical specificity of your replies. It does not evaluate factual accuracy. In Investment mode, a practice score of at least 65 triggers a simulated offer. Only a player can accept it.
 
 Choose **How this was built** during or after a round. Expand **This round** to see the tool calls, then inspect the question schema. Under **Build your own**, choose an interview coach, design review or language tutor and copy the brief. The brief contains no pitch or account data.
 
@@ -14,7 +14,7 @@ Choose **How this was built** during or after a round. Expand **This round** to 
 - Add an optional founder photo. The game uses a resized JPEG with a maximum edge of 480 pixels. By default the photo appears on your screen only. Turn on presentation feedback to allow one retake request. A retake stops the clock. Choose a new file or keep the original.
 - Practice can suggest a brighter shot. Saved AIs get only the brightness range and orientation if you opt in. A retake adds up to one AI request. These judges have a text connection and cannot see the actual image.
 - An invited WebMCP agent receives the resized founder image only with feedback enabled. You can separately attach one pitch slide (JPEG, PNG or WebP) for that agent. The tool returns the images as inline JPEG data. The agent must be able to inspect them and call `review_pitch_evidence` before continuing. A browser agent with screen access may also see anything displayed on the page.
-- In a WebMCP question, pausing costs one judge. Resume to finish answering. You can recall one departed judge for a final question once any pending appeal is resolved. Saved panels keep four fixed seats and practice follows a script.
+- In a WebMCP question, pausing costs one judge. Resume to finish answering. You can recall one departed judge for a final question once any pending appeal is resolved. In practice and saved panels, judges can ask follow-ups and leave. You have 20 seconds to select **Wait, don’t go!**, then 20 seconds to write an appeal. Each judge gets one appeal. After questioning you can use **Second Chance** once to recall a departed judge for one last question. In practice, try two short answers to trigger an exit and use a concrete example with a number for the appeal.
 
 ## Use your saved BringMy AIs
 
@@ -23,7 +23,7 @@ Open the game from the signed-in Apps view and select **Use My AIs**. Public vis
 - **One AI** assigns the same saved AI to all four roles. Each seat has a separate BringMy session key.
 - **Build my panel** lets you assign one ready AI per seat. Reuse an AI or choose up to four different AIs.
 - Review your pitch, then select **Share pitch and start**. The four judges ask questions in order, with earlier answers available to later judges. All four then score the same transcript independently. Scores are averaged and the game applies its response limits.
-- Each round makes up to eight AI requests, plus one for a photo retake and one for an optional counteroffer to the bidding judge. Retry sends another request to the same AI. Only the founder can submit answers, counter, pass or accept. Ending the round stops future turns. Already submitted requests may finish and be retained by the selected providers.
+- The stage edition makes up to 22 AI requests including follow-ups, appeals, one recall and a counteroffer, plus one for an optional photo retake. Retry sends another request to the same AI. Only the founder can submit answers, counter, pass or accept. Ending the round stops future turns. Already submitted requests may finish and be retained by the selected providers.
 
 The game receives selected display names and validated game actions. Account credentials and the rest of your AI list stay with BringMy. Browser and desktop connections may need Companion running. The standalone HTML has no access to saved BringMy AIs.
 
